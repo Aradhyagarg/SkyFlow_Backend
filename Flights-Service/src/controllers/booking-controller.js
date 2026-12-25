@@ -30,7 +30,12 @@ async function makePayment(req, res, next) {
 
     const userId = req.user;
 
-    const exists = await RedisClient.get(`idempotency:${userId}:${idempotencyKey}`);
+    let exists = null;
+    try {
+      exists = await RedisClient.get(`idempotency:${userId}:${idempotencyKey}`);
+    } catch (redisErr) {
+      console.warn('Redis idempotency check failed (proceeding):', redisErr.message);
+    }
     if (exists) {
       return res
         .status(StatusCodes.BAD_REQUEST)
@@ -45,7 +50,11 @@ async function makePayment(req, res, next) {
     });
 
     // Cache the idempotency key in Redis with a 24-hour TTL (86400 seconds)
-    await RedisClient.set(`idempotency:${userId}:${idempotencyKey}`, "true", "EX", 86400);
+    try {
+      await RedisClient.set(`idempotency:${userId}:${idempotencyKey}`, "true", "EX", 86400);
+    } catch (redisErr) {
+      console.warn('Redis idempotency store failed:', redisErr.message);
+    }
 
     SuccessResponse.data = response;
     SuccessResponse.message = "Successfully make the payment";
@@ -122,7 +131,12 @@ async function makeRoundTripPayment(req, res, next) {
 
     const userId = req.user;
 
-    const exists = await RedisClient.get(`idempotency:${userId}:${idempotencyKey}`);
+    let exists = null;
+    try {
+      exists = await RedisClient.get(`idempotency:${userId}:${idempotencyKey}`);
+    } catch (redisErr) {
+      console.warn('Redis idempotency check failed (proceeding):', redisErr.message);
+    }
     if (exists) {
       return res
         .status(StatusCodes.BAD_REQUEST)
@@ -137,7 +151,11 @@ async function makeRoundTripPayment(req, res, next) {
       paymentMethod: req.body.paymentMethod
     });
 
-    await RedisClient.set(`idempotency:${userId}:${idempotencyKey}`, "true", "EX", 86400);
+    try {
+      await RedisClient.set(`idempotency:${userId}:${idempotencyKey}`, "true", "EX", 86400);
+    } catch (redisErr) {
+      console.warn('Redis idempotency store failed:', redisErr.message);
+    }
 
     SuccessResponse.data = response;
     SuccessResponse.message = "Successfully processed round-trip payment";

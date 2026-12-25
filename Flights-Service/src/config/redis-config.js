@@ -4,10 +4,17 @@ const ServerConfig = require('./server-config');
 // Initialize the Redis client with credentials from server configuration
 const redisConfig = {
     host: ServerConfig.REDIS_HOST,
-    port: ServerConfig.REDIS_PORT,
+    port: Number(ServerConfig.REDIS_PORT) || 6379,
     username: ServerConfig.REDIS_USERNAME,
     password: ServerConfig.REDIS_PASSWORD,
-    maxRetriesPerRequest: null
+    lazyConnect: true,
+    enableOfflineQueue: false,
+    connectTimeout: 5000,
+    maxRetriesPerRequest: 1,
+    retryStrategy(times) {
+        if (times > 2) return null;
+        return Math.min(times * 200, 1000);
+    }
 };
 
 // Enable TLS for cloud Redis (Upstash) in production
