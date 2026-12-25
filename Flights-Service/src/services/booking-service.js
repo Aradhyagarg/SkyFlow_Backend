@@ -219,9 +219,15 @@ async function makePayment(data){
             transaction
         );
 
+        if (!bookingDetails) {
+            throw new AppError('Booking not found', StatusCodes.NOT_FOUND);
+        }
+        if (bookingDetails.status === BOOKED) {
+            throw new AppError('This booking has already been paid', StatusCodes.BAD_REQUEST);
+        }
         if (bookingDetails.status === CANCELLED) {
             throw new AppError(
-                'The booking has expired',
+                'The booking has expired or been cancelled',
                 StatusCodes.BAD_REQUEST
             );
         }
@@ -334,16 +340,22 @@ async function makeRoundTripPayment(data) {
     }
 }
 
-async function cancelBooking(bookingId){
+async function cancelBooking(bookingId, userId = null){
     const transaction = await db.sequelize.transaction();
     try{
         const bookingDetails = await bookingRepository.get(
             bookingId,
             transaction
         );
+        if (!bookingDetails) {
+            throw new AppError('Booking not found', StatusCodes.NOT_FOUND);
+        }
+        if (userId !== null && String(bookingDetails.userId) !== String(userId)) {
+            throw new AppError('You are not authorized to cancel this booking', StatusCodes.FORBIDDEN);
+        }
         if(bookingDetails.status === CANCELLED){
             await transaction.commit();
-            return true;
+            return { id: bookingDetails.id, status: CANCELLED };
         }
         const OutboxRepository = require('../repositories/outbox-repository');
         const outboxRepository = new OutboxRepository();
@@ -361,6 +373,7 @@ async function cancelBooking(bookingId){
             transaction
         );
         await transaction.commit();
+        return { id: bookingDetails.id, status: CANCELLED };
     }catch(error){
         await transaction.rollback();
         throw error;

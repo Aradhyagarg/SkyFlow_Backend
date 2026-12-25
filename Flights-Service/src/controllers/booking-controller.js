@@ -66,7 +66,7 @@ async function makePayment(req, res, next) {
 
 async function cancelBooking(req, res, next) {
   try {
-    const response = await BookingService.cancelBooking(req.params.id);
+    const response = await BookingService.cancelBooking(req.params.id, req.user);
     SuccessResponse.data = response;
     SuccessResponse.message = "Successfully cancelled booking";
     return res.status(StatusCodes.OK).json(SuccessResponse);
