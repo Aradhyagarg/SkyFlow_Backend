@@ -359,7 +359,7 @@ async function cancelBooking(bookingId, userId = null){
         }
         const OutboxRepository = require('../repositories/outbox-repository');
         const outboxRepository = new OutboxRepository();
-        await outboxRepository.create({
+        const outboxEvent = await outboxRepository.create({
             eventType: 'booking.cancelled',
             payload: {
                 flightId: bookingDetails.flightId,
@@ -373,6 +373,21 @@ async function cancelBooking(bookingId, userId = null){
             transaction
         );
         await transaction.commit();
+
+        // Restore remaining seats directly in Airline-Service so serverless deployments
+        // update totalSeats immediately; mark outbox processed to avoid double-incrementing.
+        try {
+            await axios.patch(`${ServerConfig.FLIGHT_SERVICE}/api/v1/flights/${bookingDetails.flightId}/seats`, {
+                seats: bookingDetails.noOfSeats,
+                dec: 0
+            }, { timeout: 5000 });
+            if (outboxEvent && outboxEvent.id) {
+                await outboxRepository.update(outboxEvent.id, { status: 'processed' });
+            }
+        } catch (restoreErr) {
+            console.error('Direct seat restoration failed (left pending in outbox for retry):', restoreErr.message);
+        }
+
         return { id: bookingDetails.id, status: CANCELLED };
     }catch(error){
         await transaction.rollback();

@@ -7,20 +7,34 @@ const flightRepository = new FlightRepository();
 
 async function invalidateFlightCache() {
     try {
-        const stream = RedisClient.scanStream({
-            match: 'flights_search:*',
-            count: 100
+        await new Promise((resolve, reject) => {
+            const stream = RedisClient.scanStream({
+                match: 'flights_search:*',
+                count: 100
+            });
+            const pendingDeletes = [];
+
+            stream.on('data', (keys) => {
+                if (keys.length > 0) {
+                    const pipeline = RedisClient.pipeline();
+                    keys.forEach((key) => pipeline.del(key));
+                    pendingDeletes.push(pipeline.exec());
+                }
+            });
+
+            stream.on('end', async () => {
+                try {
+                    await Promise.all(pendingDeletes);
+                    resolve();
+                } catch (err) {
+                    reject(err);
+                }
+            });
+
+            stream.on('error', reject);
         });
-        
-        stream.on('data', async (keys) => {
-            if (keys.length > 0) {
-                const pipeline = RedisClient.pipeline();
-                keys.forEach(key => pipeline.del(key));
-                await pipeline.exec();
-            }
-        });
-        
-        console.log("Successfully triggered flight search cache invalidation.");
+
+        console.log("Successfully completed flight search cache invalidation.");
     } catch (err) {
         console.error("Failed to invalidate flight cache:", err);
     }
