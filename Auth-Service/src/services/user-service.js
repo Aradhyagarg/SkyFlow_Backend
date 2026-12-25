@@ -42,7 +42,7 @@ async function signin(data) {
         }
         const passwordMatch = user.comparePassword(data.password);
         if(!passwordMatch) {
-            throw new AppError('Invalid password', StatusCodes.BAD_REQUEST);
+            throw new AppError(['Invalid password'], StatusCodes.UNAUTHORIZED);
         }
         if(!user.isVerified) {
             throw new AppError('Please verify your email before logging in.', StatusCodes.BAD_REQUEST);
@@ -62,23 +62,23 @@ async function signin(data) {
 async function isAuthenticated(token) {
     try {
         if(!token) {
-            throw new AppError('Missing JWT token', StatusCodes.BAD_REQUEST);
+            throw new AppError(['Missing JWT token'], StatusCodes.UNAUTHORIZED);
         }
         const response = jwt.verify(token, ServerConfig.JWT_SECRET);
         const user = await userRepository.get(response.id);
         if(!user) {
-            throw new AppError('User not found', StatusCodes.NOT_FOUND);
+            throw new AppError(['User not found'], StatusCodes.NOT_FOUND);
         }
         return user;
     } catch(error) {
         if(error instanceof AppError) throw error;
         if(error.name === 'JsonWebTokenError') {
-            throw new AppError('Invalid JWT token', StatusCodes.BAD_REQUEST);
+            throw new AppError(['Invalid JWT token'], StatusCodes.UNAUTHORIZED);
         }
         if(error.name === 'TokenExpiredError') {
-            throw new AppError('JWT token expired', StatusCodes.BAD_REQUEST);
+            throw new AppError(['JWT token expired'], StatusCodes.UNAUTHORIZED);
         }
-        throw new AppError('Something went wrong during authentication', StatusCodes.INTERNAL_SERVER_ERROR);
+        throw new AppError(['Something went wrong during authentication'], StatusCodes.INTERNAL_SERVER_ERROR);
     }
 }
 

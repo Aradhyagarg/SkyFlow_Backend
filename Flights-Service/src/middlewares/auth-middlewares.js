@@ -33,7 +33,7 @@ async function checkAuth(req, res, next) {
         const explanation = (error.response && error.response.data) 
             ? (error.response.data.error?.explanation || error.response.data.message || 'Invalid JWT token')
             : (error.message || 'Something went wrong during auth call');
-        ErrorResponse.error = new AppError([explanation], statusCode);
+        ErrorResponse.error = new AppError(Array.isArray(explanation) ? explanation : [explanation], statusCode);
         return res.status(statusCode).json(ErrorResponse);
     }
 }
